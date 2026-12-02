@@ -407,6 +407,10 @@ export function BusinessOsProvider({ children }: { children: React.ReactNode }) 
     if (code === 'auth/operation-not-allowed') {
       return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). Use Continue with Google right now or enable Email/Password in Firebase Console.';
     }
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'your-domain.vercel.app';
+      return `Domain "${host}" is not authorized in Firebase yet. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
     if (code === 'auth/popup-closed-by-user') return 'Sign-in popup was closed before completing.';
     return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
   };

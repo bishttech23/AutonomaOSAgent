@@ -130,7 +130,7 @@ export function DocumentationPage({
           </div>
 
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            AutonomaOS is a single Node.js + Express + Vite/React monolith. You can deploy it on <strong>Google Cloud Run</strong>, any <strong>Linux VPS (Ubuntu + Nginx + PM2)</strong>, <strong>Railway / Render</strong>, or inside a <strong>Docker container</strong>.
+            AutonomaOS runs both on <strong>Vercel</strong> (via <span className="font-mono">vercel.json</span> and the serverless <span className="font-mono">/api/index.ts</span> handler for all <span className="font-mono">/api/*</span> AI and payment routes) and as a standard Node.js monolith on <strong>Google Cloud Run</strong>, <strong>Linux VPS</strong>, or <strong>Docker</strong>. On Vercel, import your GitHub repo, add <span className="font-mono">GEMINI_API_KEY</span> in Project Settings → Environment Variables, and add your <span className="font-mono">*.vercel.app</span> domain to Firebase Authorized Domains.
           </p>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
