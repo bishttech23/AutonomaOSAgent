@@ -1,0 +1,6 @@
+{
+  "name": "AutonomaOS — Autonomous Business Operating System",
+  "description": "Your business. Operated by AI. Enterprise operating platform connecting CRM, sales pipeline, proposals, invoicing, project delivery, client portal, financial analytics, and governed autonomous AI agents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

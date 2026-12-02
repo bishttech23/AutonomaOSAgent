@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user identity and workspace membership metadata isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "admin", "operator", "viewer"] },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Tenant organization root document holding governance thresholds, billing plan, and global settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR"] },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "autoApproveInvoiceLimit": { "type": "number" },
+        "autoApproveRefundLimit": { "type": "number" },
+        "autoApproveDiscountPct": { "type": "number" },
+        "promptInjectionGuard": { "type": "boolean" },
+        "planTier": { "type": "string", "enum": ["growth", "enterprise", "autonomous_scale"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "companyName", "currency", "timezone", "autoApproveInvoiceLimit", "autoApproveRefundLimit", "autoApproveDiscountPct", "promptInjectionGuard", "planTier", "createdAt", "updatedAt"]
+    },
+    "CrmEntity": {
+      "title": "CrmEntity",
+      "description": "Lead, Customer, Sales Deal, or Renewal record scoped to a tenant workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "enum": ["lead", "customer", "deal", "renewal"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "company": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "value": { "type": "number" },
+        "score": { "type": "number" },
+        "source": { "type": "string", "maxLength": 64 },
+        "assignedAgent": { "type": "string", "maxLength": 48 },
+        "nextActionDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "entityType", "title", "company", "contactName", "status", "value", "createdAt", "updatedAt"]
+    },
+    "CommercialDoc": {
+      "title": "CommercialDoc",
+      "description": "Proposal, Agreement, or Invoice record with idempotency tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docType": { "type": "string", "enum": ["proposal", "agreement", "invoice"] },
+        "referenceCode": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "amount": { "type": "number" },
+        "discountPct": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "paymentProvider": { "type": "string", "maxLength": 32 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "docType", "referenceCode", "title", "clientName", "status", "amount", "currency", "createdAt", "updatedAt"]
+    },
+    "DeliveryItem": {
+      "title": "DeliveryItem",
+      "description": "Project, Task, or Client Deliverable tracked across delivery and Client Portal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["project", "task", "deliverable"] },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "assignee": { "type": "string", "maxLength": 80 },
+        "progressPct": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "itemType", "title", "clientName", "status", "priority", "progressPct", "createdAt", "updatedAt"]
+    },
+    "EngagementItem": {
+      "title": "EngagementItem",
+      "description": "Customer communication thread, automated follow-up sequence, or knowledge base article.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["communication", "followup", "knowledge"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "counterparty": { "type": "string", "maxLength": 120 },
+        "channel": { "type": "string", "maxLength": 48 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "itemType", "title", "status", "content", "createdAt", "updatedAt"]
+    },
+    "AutomationItem": {
+      "title": "AutomationItem",
+      "description": "Autonomous AI agent config, agent execution log, workflow rule, integration config, or team member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["agent", "agentRun", "workflow", "integration", "teamMember"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "policyMode": { "type": "string", "maxLength": 48 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "metricValue": { "type": "number" },
+        "costUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "itemType", "name", "status", "summary", "createdAt", "updatedAt"]
+    },
+    "ApprovalItem": {
+      "title": "ApprovalItem",
+      "description": "Human-in-the-loop approval request for high-risk financial, legal, or security actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "agentRole": { "type": "string", "enum": ["ceo", "sales", "finance", "project", "customer_success"] },
+        "actionType": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "amount": { "type": "number" },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "escalated"] },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "agentRole", "actionType", "riskLevel", "amount", "rationale", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only immutable audit trail of AI recommendations, tool calls, actions, and approvals.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorType": { "type": "string", "enum": ["human", "agent", "workflow", "system"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "targetModule": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "outcome": { "type": "string", "enum": ["executed", "queued_approval", "approved", "rejected", "blocked"] },
+        "details": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "actor", "actorType", "action", "targetModule", "riskLevel", "outcome", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user identity profile strictly isolated to the authenticated owner or admin."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Tenant organization root configuration and financial safety limits."
+    },
+    "/workspaces/{workspaceId}/crmEntities/{entityId}": {
+      "schema": { "$ref": "#/entities/CrmEntity" },
+      "description": "Multi-tenant leads, customers, pipeline deals, and renewals."
+    },
+    "/workspaces/{workspaceId}/commercialDocs/{docId}": {
+      "schema": { "$ref": "#/entities/CommercialDoc" },
+      "description": "Multi-tenant proposals, agreements, and invoices."
+    },
+    "/workspaces/{workspaceId}/deliveryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/DeliveryItem" },
+      "description": "Multi-tenant projects, tasks, and deliverables."
+    },
+    "/workspaces/{workspaceId}/engagementItems/{itemId}": {
+      "schema": { "$ref": "#/entities/EngagementItem" },
+      "description": "Multi-tenant customer communications, follow-ups, and knowledge base SOPs."
+    },
+    "/workspaces/{workspaceId}/automationItems/{itemId}": {
+      "schema": { "$ref": "#/entities/AutomationItem" },
+      "description": "Multi-tenant AI agent configs, runs, workflows, integrations, and team roles."
+    },
+    "/workspaces/{workspaceId}/approvals/{approvalId}": {
+      "schema": { "$ref": "#/entities/ApprovalItem" },
+      "description": "Human-in-the-loop approval queue with terminal state locking."
+    },
+    "/workspaces/{workspaceId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only immutable audit trail for compliance and security oversight."
+    }
+  }
+}

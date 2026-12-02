@@ -1,0 +1,355 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3 & Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'bishttech23@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() >= 10 && val.size() <= 40;
+    }
+
+    // Pillar 1: Master Gate on parent workspace
+    function ownsWorkspace(workspaceId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    // Pillar 2: Validation Blueprints (verbatim aligned with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'workspaceId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'workspaceId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['owner', 'admin', 'operator', 'viewer'] &&
+        isValidId(data.workspaceId) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'companyName', 'currency', 'timezone', 'autoApproveInvoiceLimit', 'autoApproveRefundLimit', 'autoApproveDiscountPct', 'promptInjectionGuard', 'planTier', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'companyName', 'currency', 'timezone', 'autoApproveInvoiceLimit', 'autoApproveRefundLimit', 'autoApproveDiscountPct', 'promptInjectionGuard', 'planTier', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+        data.currency in ['USD', 'EUR', 'GBP', 'INR'] &&
+        data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64 &&
+        data.autoApproveInvoiceLimit is number && data.autoApproveInvoiceLimit >= 0 && data.autoApproveInvoiceLimit <= 1000000 &&
+        data.autoApproveRefundLimit is number && data.autoApproveRefundLimit >= 0 && data.autoApproveRefundLimit <= 100000 &&
+        data.autoApproveDiscountPct is number && data.autoApproveDiscountPct >= 0 && data.autoApproveDiscountPct <= 50 &&
+        data.promptInjectionGuard is bool &&
+        data.planTier in ['growth', 'enterprise', 'autonomous_scale'] &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidCrmEntity(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'entityType', 'title', 'company', 'contactName', 'status', 'value', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'entityType', 'title', 'company', 'contactName', 'contactEmail', 'status', 'value', 'score', 'source', 'assignedAgent', 'nextActionDate', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.entityType in ['lead', 'customer', 'deal', 'renewal'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.company is string && data.company.size() >= 1 && data.company.size() <= 120 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 254)) &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 48 &&
+        data.value is number && data.value >= 0 && data.value <= 100000000 &&
+        (!('score' in data) || (data.score is number && data.score >= 0 && data.score <= 100)) &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 64)) &&
+        (!('assignedAgent' in data) || (data.assignedAgent is string && data.assignedAgent.size() <= 48)) &&
+        (!('nextActionDate' in data) || (data.nextActionDate is string && data.nextActionDate.size() <= 40)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidCommercialDoc(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'docType', 'referenceCode', 'title', 'clientName', 'status', 'amount', 'currency', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'docType', 'referenceCode', 'title', 'clientName', 'status', 'amount', 'discountPct', 'currency', 'dueDate', 'paymentProvider', 'idempotencyKey', 'summary', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.docType in ['proposal', 'agreement', 'invoice'] &&
+        data.referenceCode is string && data.referenceCode.size() >= 1 && data.referenceCode.size() <= 48 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 48 &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        (!('discountPct' in data) || (data.discountPct is number && data.discountPct >= 0 && data.discountPct <= 100)) &&
+        data.currency in ['USD', 'EUR', 'GBP', 'INR'] &&
+        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 40)) &&
+        (!('paymentProvider' in data) || (data.paymentProvider is string && data.paymentProvider.size() <= 32)) &&
+        (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() <= 128)) &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 2000)) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidDeliveryItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'itemType', 'title', 'clientName', 'status', 'priority', 'progressPct', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'itemType', 'parentId', 'title', 'clientName', 'status', 'priority', 'assignee', 'progressPct', 'dueDate', 'description', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.itemType in ['project', 'task', 'deliverable'] &&
+        (!('parentId' in data) || (data.parentId is string && data.parentId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 48 &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        (!('assignee' in data) || (data.assignee is string && data.assignee.size() <= 80)) &&
+        data.progressPct is number && data.progressPct >= 0 && data.progressPct <= 100 &&
+        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 40)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidEngagementItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'itemType', 'title', 'status', 'content', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'itemType', 'title', 'counterparty', 'channel', 'status', 'content', 'scheduledAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.itemType in ['communication', 'followup', 'knowledge'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        (!('counterparty' in data) || (data.counterparty is string && data.counterparty.size() <= 120)) &&
+        (!('channel' in data) || (data.channel is string && data.channel.size() <= 48)) &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 48 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 40)) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidAutomationItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'itemType', 'name', 'status', 'summary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'itemType', 'name', 'category', 'status', 'policyMode', 'summary', 'metricValue', 'costUsd', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.itemType in ['agent', 'agentRun', 'workflow', 'integration', 'teamMember'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 64)) &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 48 &&
+        (!('policyMode' in data) || (data.policyMode is string && data.policyMode.size() <= 48)) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2000 &&
+        (!('metricValue' in data) || (data.metricValue is number && data.metricValue >= 0)) &&
+        (!('costUsd' in data) || (data.costUsd is number && data.costUsd >= 0)) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidApprovalItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'agentRole', 'actionType', 'riskLevel', 'amount', 'rationale', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'title', 'agentRole', 'actionType', 'riskLevel', 'amount', 'rationale', 'status', 'reviewedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.agentRole in ['ceo', 'sales', 'finance', 'project', 'customer_success'] &&
+        data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 64 &&
+        data.riskLevel in ['low', 'medium', 'high', 'critical'] &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        data.rationale is string && data.rationale.size() >= 1 && data.rationale.size() <= 2000 &&
+        data.status in ['pending', 'approved', 'rejected', 'escalated'] &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120)) &&
+        isValidIsoDate(data.createdAt) &&
+        isValidIsoDate(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'actor', 'actorType', 'action', 'targetModule', 'riskLevel', 'outcome', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'actor', 'actorType', 'action', 'targetModule', 'riskLevel', 'outcome', 'details', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 120 &&
+        data.actorType in ['human', 'agent', 'workflow', 'system'] &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 160 &&
+        data.targetModule is string && data.targetModule.size() >= 1 && data.targetModule.size() <= 64 &&
+        data.riskLevel in ['low', 'medium', 'high', 'critical'] &&
+        data.outcome in ['executed', 'queued_approval', 'approved', 'rejected', 'blocked'] &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 2000 &&
+        isValidIsoDate(data.createdAt);
+    }
+
+    // Pillar 6: PII Isolation for user profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming()) && incoming().role == 'owner';
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() ||
+        (isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Tenant Workspace Root
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(workspaceId) && isSignedIn() && workspaceId == request.auth.uid && isValidWorkspace(incoming()) && incoming().id == workspaceId;
+      allow update: if isValidId(workspaceId) && isValidWorkspace(incoming()) && (
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'currency', 'timezone', 'autoApproveInvoiceLimit', 'autoApproveRefundLimit', 'autoApproveDiscountPct', 'promptInjectionGuard', 'planTier', 'updatedAt']))
+      );
+      allow delete: if isValidId(workspaceId) && isAdmin();
+
+      // CRM Entities
+      match /crmEntities/{entityId} {
+        allow get: if isValidId(workspaceId) && isValidId(entityId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(entityId) && isValidCrmEntity(incoming()) && incoming().id == entityId && ownsWorkspace(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(entityId) && isValidCrmEntity(incoming()) && (
+          isAdmin() ||
+          (ownsWorkspace(workspaceId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['entityType', 'title', 'company', 'contactName', 'contactEmail', 'status', 'value', 'score', 'source', 'assignedAgent', 'nextActionDate', 'notes', 'updatedAt']))
+        );
+        allow delete: if isValidId(workspaceId) && isValidId(entityId) && (isAdmin() || ownsWorkspace(workspaceId));
+      }
+
+      // Commercial Docs (Proposals, Agreements, Invoices)
+      match /commercialDocs/{docId} {
+        allow get: if isValidId(workspaceId) && isValidId(docId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(docId) && isValidCommercialDoc(incoming()) && incoming().id == docId && ownsWorkspace(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(docId) && isValidCommercialDoc(incoming()) && (
+          isAdmin() ||
+          (ownsWorkspace(workspaceId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'clientName', 'status', 'amount', 'discountPct', 'currency', 'dueDate', 'paymentProvider', 'idempotencyKey', 'summary', 'updatedAt']))
+        );
+        allow delete: if isValidId(workspaceId) && isValidId(docId) && (isAdmin() || ownsWorkspace(workspaceId));
+      }
+
+      // Delivery Items (Projects, Tasks, Deliverables)
+      match /deliveryItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(itemId) && isValidDeliveryItem(incoming()) && incoming().id == itemId && ownsWorkspace(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(itemId) && isValidDeliveryItem(incoming()) && (
+          isAdmin() ||
+          (ownsWorkspace(workspaceId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'clientName', 'status', 'priority', 'assignee', 'progressPct', 'dueDate', 'description', 'updatedAt']))
+        );
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && (isAdmin() || ownsWorkspace(workspaceId));
+      }
+
+      // Engagement Items (Communications, Follow-ups, Knowledge Base)
+      match /engagementItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(itemId) && isValidEngagementItem(incoming()) && incoming().id == itemId && ownsWorkspace(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(itemId) && isValidEngagementItem(incoming()) && (
+          isAdmin() ||
+          (ownsWorkspace(workspaceId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'counterparty', 'channel', 'status', 'content', 'scheduledAt', 'updatedAt']))
+        );
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && (isAdmin() || ownsWorkspace(workspaceId));
+      }
+
+      // Automation Items (Agents, Runs, Workflows, Integrations, Team)
+      match /automationItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(itemId) && isValidAutomationItem(incoming()) && incoming().id == itemId && ownsWorkspace(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(itemId) && isValidAutomationItem(incoming()) && (
+          isAdmin() ||
+          (ownsWorkspace(workspaceId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'status', 'policyMode', 'summary', 'metricValue', 'costUsd', 'updatedAt']))
+        );
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && (isAdmin() || ownsWorkspace(workspaceId));
+      }
+
+      // Human Approval Queue (with Terminal State Locking)
+      match /approvals/{approvalId} {
+        allow get: if isValidId(workspaceId) && isValidId(approvalId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(approvalId) && isValidApprovalItem(incoming()) && incoming().id == approvalId && incoming().status in ['pending', 'escalated'] && ownsWorkspace(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(approvalId) && isValidApprovalItem(incoming()) && (
+          isAdmin() ||
+          (ownsWorkspace(workspaceId) &&
+            existing().status in ['pending', 'escalated'] &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']))
+        );
+        allow delete: if isValidId(workspaceId) && isValidId(approvalId) && isAdmin();
+      }
+
+      // Append-Only Immutable Audit Logs
+      match /auditLogs/{logId} {
+        allow get: if isValidId(workspaceId) && isValidId(logId) && (isAdmin() || ownsWorkspace(workspaceId));
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(workspaceId) && isValidId(logId) && isValidAuditLog(incoming()) && incoming().id == logId && ownsWorkspace(workspaceId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
